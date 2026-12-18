@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/yyYank/goodbye/internal/agenthistory"
 	"github.com/yyYank/goodbye/internal/brew"
 	"github.com/yyYank/goodbye/internal/config"
 	"github.com/yyYank/goodbye/internal/dotfiles"
@@ -159,6 +160,39 @@ var (
 	importBackupTS      string
 )
 
+func newImportAgentHistoryCmd(agent agenthistory.Agent) *cobra.Command {
+	var (
+		dir    string
+		apply  bool
+		target string
+	)
+	c := &cobra.Command{
+		Use:   agent.Name,
+		Short: fmt.Sprintf("Import %s history exported by 'goodbye export %s'", agent.Name, agent.Name),
+		Long: fmt.Sprintf(`Import %[1]s history from <dir>/%[1]s/.
+
+Existing session files are skipped. %[2]s is merged by appending
+only lines that are not already present.`, agent.Name, agent.HistoryFile),
+		Example: fmt.Sprintf(`  # Dry-run (default)
+  goodbye import %[1]s --dir ~/goodbye-export
+
+  # Actually import
+  goodbye import %[1]s --dir ~/goodbye-export --apply`, agent.Name),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return agenthistory.Import(agent, agenthistory.ImportOptions{
+				Dir:    dir,
+				Target: target,
+				DryRun: !apply,
+				Out:    cmd.OutOrStdout(),
+			})
+		},
+	}
+	c.Flags().StringVar(&dir, "dir", ".", "Directory containing exported files")
+	c.Flags().BoolVar(&apply, "apply", false, "Actually perform the import (default is dry-run)")
+	c.Flags().StringVar(&target, "target", "", fmt.Sprintf("Target directory (default ~/%s)", agent.DefaultSource))
+	return c
+}
+
 func init() {
 	rootCmd.AddCommand(importCmd)
 	importCmd.AddCommand(importBrewCmd)
@@ -166,6 +200,8 @@ func init() {
 	importCmd.AddCommand(importMiseCmd)
 	importCmd.AddCommand(importDotfilesCmd)
 	importCmd.AddCommand(importDotfilesBackupCmd)
+	importCmd.AddCommand(newImportAgentHistoryCmd(agenthistory.Claude))
+	importCmd.AddCommand(newImportAgentHistoryCmd(agenthistory.Codex))
 
 	importBrewCmd.Flags().StringVar(&importDir, "dir", ".", "Directory containing exported files")
 	importBrewCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the import (default is dry-run)")
