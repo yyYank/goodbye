@@ -14,8 +14,11 @@ type ImportOptions struct {
 	Dir string
 	// Target is the agent's home directory. Empty means ~/.claude or ~/.codex.
 	Target string
-	DryRun bool
-	Out    io.Writer
+	// Rewrites replace old paths with new ones in file contents and
+	// project directory names. Empty means import as-is.
+	Rewrites []Rewrite
+	DryRun   bool
+	Out      io.Writer
 }
 
 // Import copies exported history into the agent's home directory.
@@ -42,12 +45,13 @@ func Import(agent Agent, opts ImportOptions) error {
 	if err != nil {
 		return fmt.Errorf("failed to list exported %s sessions: %w", agent.Name, err)
 	}
-	var toCopy, skipped []string
+	var toCopy, skipped [][2]string // {exported rel, target rel}
 	for _, rel := range sessions {
-		if fileExists(filepath.Join(target, agent.SessionDir, rel)) {
-			skipped = append(skipped, rel)
+		dstRel := rewriteRelPath(rel, opts.Rewrites)
+		if fileExists(filepath.Join(target, agent.SessionDir, dstRel)) {
+			skipped = append(skipped, [2]string{rel, dstRel})
 		} else {
-			toCopy = append(toCopy, rel)
+			toCopy = append(toCopy, [2]string{rel, dstRel})
 		}
 	}
 
@@ -55,7 +59,7 @@ func Import(agent Agent, opts ImportOptions) error {
 	historyDst := filepath.Join(target, agent.HistoryFile)
 	var newLines []string
 	if fileExists(historySrc) {
-		if newLines, err = newHistoryLines(historySrc, historyDst); err != nil {
+		if newLines, err = newHistoryLines(historySrc, historyDst, opts.Rewrites); err != nil {
 			return err
 		}
 	}
@@ -67,9 +71,9 @@ func Import(agent Agent, opts ImportOptions) error {
 		return nil
 	}
 
-	for _, rel := range toCopy {
-		if err := copyFile(filepath.Join(src, agent.SessionDir, rel), filepath.Join(target, agent.SessionDir, rel)); err != nil {
-			return fmt.Errorf("failed to copy %s: %w", rel, err)
+	for _, c := range toCopy {
+		if err := copyFileRewriting(filepath.Join(src, agent.SessionDir, c[0]), filepath.Join(target, agent.SessionDir, c[1]), opts.Rewrites); err != nil {
+			return fmt.Errorf("failed to copy %s: %w", c[0], err)
 		}
 	}
 	if len(newLines) > 0 {
@@ -93,10 +97,10 @@ func splitLines(content string) []string {
 	return lines
 }
 
-// newHistoryLines returns lines in src that do not exist in dst, in src order.
+// newHistoryLines returns lines in src (after rewrites) that do not exist in dst, in src order.
 // Duplicates within src are kept so that importing into an empty target
 // reproduces the exported file.
-func newHistoryLines(src, dst string) ([]string, error) {
+func newHistoryLines(src, dst string, rewrites []Rewrite) ([]string, error) {
 	srcContent, err := os.ReadFile(src)
 	if err != nil {
 		return nil, err
@@ -111,7 +115,7 @@ func newHistoryLines(src, dst string) ([]string, error) {
 	}
 
 	var lines []string
-	for _, l := range splitLines(string(srcContent)) {
+	for _, l := range splitLines(rewriteContent(string(srcContent), rewrites)) {
 		if !existing[l] {
 			lines = append(lines, l)
 		}

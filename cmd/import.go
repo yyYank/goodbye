@@ -162,9 +162,10 @@ var (
 
 func newImportAgentHistoryCmd(agent agenthistory.Agent) *cobra.Command {
 	var (
-		dir    string
-		apply  bool
-		target string
+		dir      string
+		apply    bool
+		target   string
+		rewrites []string
 	)
 	c := &cobra.Command{
 		Use:   agent.Name,
@@ -177,19 +178,32 @@ only lines that are not already present.`, agent.Name, agent.HistoryFile),
   goodbye import %[1]s --dir ~/goodbye-export
 
   # Actually import
-  goodbye import %[1]s --dir ~/goodbye-export --apply`, agent.Name),
+  goodbye import %[1]s --dir ~/goodbye-export --apply
+
+  # Import from another machine whose home directory differs
+  goodbye import %[1]s --dir ~/goodbye-export --rewrite /Users/old=/Users/new --apply`, agent.Name),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			var rs []agenthistory.Rewrite
+			for _, s := range rewrites {
+				r, err := agenthistory.ParseRewrite(s)
+				if err != nil {
+					return err
+				}
+				rs = append(rs, r)
+			}
 			return agenthistory.Import(agent, agenthistory.ImportOptions{
-				Dir:    dir,
-				Target: target,
-				DryRun: !apply,
-				Out:    cmd.OutOrStdout(),
+				Dir:      dir,
+				Target:   target,
+				Rewrites: rs,
+				DryRun:   !apply,
+				Out:      cmd.OutOrStdout(),
 			})
 		},
 	}
 	c.Flags().StringVar(&dir, "dir", ".", "Directory containing exported files")
 	c.Flags().BoolVar(&apply, "apply", false, "Actually perform the import (default is dry-run)")
 	c.Flags().StringVar(&target, "target", "", fmt.Sprintf("Target directory (default ~/%s)", agent.DefaultSource))
+	c.Flags().StringArrayVar(&rewrites, "rewrite", nil, "Rewrite paths in contents and project directory names: <old>=<new> (repeatable)")
 	return c
 }
 
