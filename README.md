@@ -14,6 +14,7 @@
 
 - Homebrew 環境の **export / import**
 - npm / pnpm / Go / Cargo / uv の **export / import**
+- Claude Code / Codex の会話履歴（jsonl）の **export / import**
 - Homebrew → **mise / asdf** への段階的移行（brew --mise, brew --asf）
 - **dotfiles リポジトリの同期・インポート**
 - ユーザー定義コマンドによる柔軟な取得
@@ -54,7 +55,9 @@ goodbye
 │   ├── pnpm
 │   ├── go
 │   ├── cargo
-│   └── uv
+│   ├── uv
+│   ├── claude
+│   └── codex
 ├── import
 │   ├── brew
 │   ├── mise
@@ -63,6 +66,8 @@ goodbye
 │   ├── go
 │   ├── cargo
 │   ├── uv
+│   ├── claude [--rewrite <old>=<new>]
+│   ├── codex [--rewrite <old>=<new>]
 │   └── dotfiles [--url <repository-url>]
 ├── status
 ├── edit
@@ -258,6 +263,29 @@ goodbye import mise --dir ~/goodbye-export --global --apply
 
 同じツール・バージョンは重複させず、異なるバージョンとの競合はファイルを変更せずエラーにします。既存設定の値は保持しますが、項目追加時に TOML を再整形するためコメントは保持しません。
 詳細は [mise 形式の利用手順](USAGE.md#mise-形式でまとめて管理する) を参照してください。
+
+## 会話履歴の export / import（Claude Code / Codex）
+
+`history.jsonl` とセッションの jsonl を、ディレクトリ構造を保ったまま `<dir>/claude/` `<dir>/codex/` にコピーします。
+
+| 対象 | 元の場所 | 書き出し先 |
+| --- | --- | --- |
+| claude | `~/.claude/history.jsonl`, `~/.claude/projects/**/*.jsonl` | `<dir>/claude/` |
+| codex | `~/.codex/history.jsonl`, `~/.codex/sessions/**/*.jsonl` | `<dir>/codex/` |
+
+```bash
+# dry-run（デフォルト）で件数を確認してから実行
+goodbye export claude --dir ~/goodbye-export --apply
+goodbye import claude --dir ~/goodbye-export --apply
+
+# ホームディレクトリが違うマシンへ移す場合はパスを書き換える
+goodbye import claude --dir ~/goodbye-export --rewrite /Users/old=/Users/new --apply
+```
+
+- jsonl 以外のファイル（`memory/` の `.md` など）は対象外です
+- import 時、既にあるセッションファイルはスキップし、`history.jsonl` はインポート先に無い行だけを追記します
+- `--rewrite` を指定しない場合、ディレクトリ名もパスもそのまま取り込みます。指定すると jsonl 内のパスと `projects/` のディレクトリ名を書き換えます（複数指定可）
+- `--source`（export）/ `--target`（import）で `~/.claude` `~/.codex` 以外の場所を指定できます
 
 ## `goodbye export brew`
 
