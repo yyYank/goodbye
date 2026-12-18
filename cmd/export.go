@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/yyYank/goodbye/internal/agenthistory"
 	"github.com/yyYank/goodbye/internal/brew"
 	"github.com/yyYank/goodbye/internal/config"
 	"github.com/yyYank/goodbye/internal/mise"
@@ -76,6 +77,31 @@ Exports all installed mise tools to either:
 	RunE: runExportMise,
 }
 
+func newExportAgentHistoryCmd(agent agenthistory.Agent) *cobra.Command {
+	var source string
+	c := &cobra.Command{
+		Use:   agent.Name,
+		Short: fmt.Sprintf("Export %s history (history.jsonl and %s/**/*.jsonl)", agent.Name, agent.SessionDir),
+		Example: fmt.Sprintf(`  # Dry-run (default)
+  goodbye export %[1]s --dir ~/goodbye-export
+
+  # Actually export to ~/goodbye-export/%[1]s/
+  goodbye export %[1]s --dir ~/goodbye-export --apply`, agent.Name),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return agenthistory.Export(agent, agenthistory.ExportOptions{
+				Source: source,
+				Dir:    exportDir,
+				DryRun: !exportApply,
+				Out:    cmd.OutOrStdout(),
+			})
+		},
+	}
+	c.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
+	c.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
+	c.Flags().StringVar(&source, "source", "", fmt.Sprintf("Source directory (default ~/%s)", agent.DefaultSource))
+	return c
+}
+
 var (
 	exportDir        string
 	exportApply      bool
@@ -89,6 +115,8 @@ func init() {
 	exportCmd.AddCommand(exportBrewCmd)
 	exportCmd.AddCommand(exportNpmCmd)
 	exportCmd.AddCommand(exportMiseCmd)
+	exportCmd.AddCommand(newExportAgentHistoryCmd(agenthistory.Claude))
+	exportCmd.AddCommand(newExportAgentHistoryCmd(agenthistory.Codex))
 
 	exportBrewCmd.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
 	exportBrewCmd.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
