@@ -18,7 +18,7 @@ Key features:
   - Homebrew -> mise gradual migration (brew --mise)
   - User-defined commands for flexible retrieval
 
-All commands are dry-run by default. Use --apply to make actual changes.`,
+Commands show a dry-run and ask [y/N] before making changes. Use -f to skip the prompt.`,
 }
 
 // Execute runs the root command

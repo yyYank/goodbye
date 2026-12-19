@@ -14,18 +14,18 @@ var brewCmd = &cobra.Command{
 	Long: `Migrate tools from Homebrew to other package managers.
 
 Use --mise to migrate Homebrew-managed tools that can be replaced by mise.
-By default the command runs in dry-run mode — only candidates are shown.`,
-	Example: `  # Preview migration candidates (dry-run)
+Migration candidates are shown first, then the migration runs after a [y/N] prompt.`,
+	Example: `  # Preview candidates, confirm [y/N], then migrate
   goodbye brew --mise
 
-  # Actually perform migration
-  goodbye brew --mise --apply`,
+  # Migrate without confirmation
+  goodbye brew --mise -f`,
 	RunE: runBrew,
 }
 
 var (
 	brewMise    bool
-	brewApply   bool
+	brewForce   bool
 	brewVerbose bool
 )
 
@@ -33,7 +33,7 @@ func init() {
 	rootCmd.AddCommand(brewCmd)
 
 	brewCmd.Flags().BoolVar(&brewMise, "mise", false, "Migrate tools from Homebrew to mise")
-	brewCmd.Flags().BoolVar(&brewApply, "apply", false, "Actually perform the migration (default is dry-run)")
+	addForceFlag(brewCmd, &brewForce)
 	brewCmd.Flags().BoolVarP(&brewVerbose, "verbose", "v", false, "Verbose output")
 }
 
@@ -48,9 +48,11 @@ func runBrew(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := mise.MigrateOptions{
-		DryRun:  !brewApply,
 		Verbose: brewVerbose,
 	}
 
-	return mise.Migrate(cfg, opts)
+	return previewAndRun(cmd, brewForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return mise.Migrate(cfg, opts)
+	})
 }

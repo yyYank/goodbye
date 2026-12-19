@@ -75,18 +75,10 @@ func Migrate(cfg *config.Config, opts MigrateOptions) error {
 			fmt.Printf("  4. brew uninstall %s\n", c.BrewName)
 			fmt.Println()
 		}
-		fmt.Println("\nTo apply these changes, run with --apply")
 		return nil
 	}
 
-	// Step 4: Confirm
-	fmt.Print("\nDo you want to proceed with migration? [y/N]: ")
-	var response string
-	fmt.Scanln(&response)
-	if strings.ToLower(response) != "y" {
-		fmt.Println("Migration cancelled.")
-		return nil
-	}
+	// Confirmation is done by the caller after the dry-run.
 
 	// Step 5-8: Migrate each candidate
 	var succeeded, failed []MigrationCandidate
