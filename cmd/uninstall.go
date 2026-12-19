@@ -17,13 +17,13 @@ func init() {
 }
 
 func newUninstallCommand(list func(string) ([]uninstall.Item, error), run uninstall.Runner) *cobra.Command {
-	parent := &cobra.Command{Use: "uninstall", Short: "Remove native global packages (dry-run by default)", Args: cobra.NoArgs, SilenceUsage: true}
+	parent := &cobra.Command{Use: "uninstall", Short: "Remove native global packages (confirms before deleting)", Args: cobra.NoArgs, SilenceUsage: true}
 	for _, manager := range []string{"npm", "pnpm", "go", "cargo", "uv", "brew"} {
-		var all, apply, tui bool
+		var all, force, tui bool
 		var file string
 		c := &cobra.Command{
 			Use: manager + " [packages...]", Short: "Uninstall from " + manager,
-			Long: "Select installed packages by name, --all, --file, or --tui.\nDefaults to dry-run. --apply performs deletion. Interactive deletion also requires typing delete.\nOnly the selected manager's current global environment is targeted.",
+			Long: "Select installed packages by name, --all, --file, or --tui.\nShows a dry-run, then asks [y/N] before deleting. -f skips the confirmation.\nOnly the selected manager's current global environment is targeted.",
 			RunE: func(cmd *cobra.Command, args []string) error {
 				modes := 0
 				if len(args) > 0 {
@@ -75,32 +75,32 @@ func newUninstallCommand(list func(string) ([]uninstall.Item, error), run uninst
 					if len(selected) == 0 {
 						return nil
 					}
-					if err = uninstall.Execute(selected, false, out, run); err != nil {
-						return err
+					if !force {
+						if err = uninstall.Execute(selected, false, out, run); err != nil {
+							return err
+						}
+						ok, err := confirm(reader, out, "\nDelete these packages?")
+						if err != nil {
+							return err
+						}
+						if !ok {
+							fmt.Fprintln(out, "Cancelled.")
+							return nil
+						}
 					}
-					if !apply {
-						return nil
-					}
-					fmt.Fprint(out, "Type delete to remove these packages (anything else cancels): ")
-					answer, err := reader.ReadString('\n')
-					if err != nil {
-						return fmt.Errorf("read deletion confirmation: %w", err)
-					}
-					if strings.TrimSpace(answer) != "delete" {
-						fmt.Fprintln(out, "Cancelled.")
-						return nil
-					}
-				} else {
-					selected, err = uninstall.Select(items, args, all)
-					if err != nil {
-						return err
-					}
+					return uninstall.Execute(selected, true, out, run)
 				}
-				return uninstall.Execute(selected, apply, out, run)
+				selected, err = uninstall.Select(items, args, all)
+				if err != nil {
+					return err
+				}
+				return previewAndRun(cmd, force, func(dryRun bool) error {
+					return uninstall.Execute(selected, !dryRun, out, run)
+				})
 			},
 		}
 		c.Flags().BoolVar(&all, "all", false, "Select all installed packages in this manager's global environment")
-		c.Flags().BoolVar(&apply, "apply", false, "Actually uninstall (default is dry-run)")
+		addForceFlag(c, &force)
 		c.Flags().BoolVar(&tui, "tui", false, "Select packages with arrow keys/hjkl and Space")
 		c.Flags().StringVar(&file, "file", "", "Read package names or pinned specs from an export text file")
 		parent.AddCommand(c)
