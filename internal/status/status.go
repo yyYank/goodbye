@@ -11,7 +11,7 @@ import (
 
 // Options represents options for the status command
 type Options struct {
-	DryRun   bool
+	Force    bool // apply every fix without prompting
 	Verbose  bool
 	Only     string // "paths", "tools", "dotfiles", or "" for all
 	Continue bool
@@ -112,15 +112,20 @@ func PrintResult(result *Result, opts Options) {
 			fmt.Println()
 		}
 	}
-
-	if opts.DryRun {
-		fmt.Println("[dry-run] Run with --apply to fix interactively.")
-	}
 }
 
-// ApplyFixes interactively applies fixes for detected issues
+// ApplyFixes interactively applies fixes for detected issues.
+// With opts.Force every fix is applied without prompting.
 func ApplyFixes(cfg *config.Config, result *Result, opts Options) error {
 	reader := bufio.NewReader(os.Stdin)
+	ask := func() string {
+		if opts.Force {
+			fmt.Println("y (--force)")
+			return "y"
+		}
+		response, _ := reader.ReadString('\n')
+		return strings.TrimSpace(strings.ToLower(response))
+	}
 
 	// Apply path fixes
 	for _, issue := range result.PathIssues {
@@ -129,8 +134,7 @@ func ApplyFixes(cfg *config.Config, result *Result, opts Options) error {
 		fmt.Printf("  Replace with: %s\n", issue.Suggestion)
 		fmt.Print("Apply? [y/N/q]: ")
 
-		response, _ := reader.ReadString('\n')
-		response = strings.TrimSpace(strings.ToLower(response))
+		response := ask()
 
 		switch response {
 		case "y", "yes":
@@ -156,8 +160,7 @@ func ApplyFixes(cfg *config.Config, result *Result, opts Options) error {
 		fmt.Printf("  Suggestion: %s\n", issue.Suggestion)
 		fmt.Print("Apply? [y/N/q]: ")
 
-		response, _ := reader.ReadString('\n')
-		response = strings.TrimSpace(strings.ToLower(response))
+		response := ask()
 
 		switch response {
 		case "y", "yes":
@@ -184,8 +187,7 @@ func ApplyFixes(cfg *config.Config, result *Result, opts Options) error {
 		fmt.Printf("  Suggestion: %s\n", issue.Suggestion)
 		fmt.Print("Apply? [y/N/q]: ")
 
-		response, _ := reader.ReadString('\n')
-		response = strings.TrimSpace(strings.ToLower(response))
+		response := ask()
 
 		switch response {
 		case "y", "yes":

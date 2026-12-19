@@ -18,13 +18,13 @@ This command detects:
 - Tools declared in dotfiles that are not installed
 - Dotfiles sync status (broken symlinks, uncommitted changes, etc.)
 
-By default, this command runs in dry-run mode and only reports issues.
-Use --apply to interactively fix detected issues.`,
-	Example: `  # Check all status (dry-run)
+Detected issues are fixed one by one after a [y/N/q] prompt.
+Use -f to apply every fix without prompting.`,
+	Example: `  # Check, then confirm each fix [y/N/q]
   goodbye status
 
-  # Check and interactively fix issues
-  goodbye status --apply
+  # Check and apply every fix without prompting
+  goodbye status -f
 
   # Check only path issues
   goodbye status --only paths
@@ -41,7 +41,7 @@ Use --apply to interactively fix detected issues.`,
 }
 
 var (
-	statusApply    bool
+	statusForce    bool
 	statusVerbose  bool
 	statusOnly     string
 	statusContinue bool
@@ -50,7 +50,7 @@ var (
 func init() {
 	rootCmd.AddCommand(statusCmd)
 
-	statusCmd.Flags().BoolVar(&statusApply, "apply", false, "Interactively apply fixes (default is dry-run)")
+	statusCmd.Flags().BoolVarP(&statusForce, "force", "f", false, "Apply every fix without prompting")
 	statusCmd.Flags().BoolVarP(&statusVerbose, "verbose", "v", false, "Verbose output")
 	statusCmd.Flags().StringVar(&statusOnly, "only", "", "Check only specific type (paths, tools, or dotfiles)")
 	statusCmd.Flags().BoolVar(&statusContinue, "continue", false, "Continue on errors")
@@ -68,7 +68,7 @@ func runStatus(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := status.Options{
-		DryRun:   !statusApply,
+		Force:    statusForce,
 		Verbose:  statusVerbose,
 		Only:     statusOnly,
 		Continue: statusContinue,
@@ -84,13 +84,11 @@ func runStatus(cmd *cobra.Command, args []string) error {
 
 	status.PrintResult(result, opts)
 
-	if statusApply {
-		totalIssues := len(result.PathIssues) + len(result.ToolIssues) + len(result.DotfilesIssues)
-		if totalIssues > 0 {
-			fmt.Println()
-			if err := status.ApplyFixes(cfg, result, opts); err != nil {
-				return fmt.Errorf("failed to apply fixes: %w", err)
-			}
+	totalIssues := len(result.PathIssues) + len(result.ToolIssues) + len(result.DotfilesIssues)
+	if totalIssues > 0 {
+		fmt.Println()
+		if err := status.ApplyFixes(cfg, result, opts); err != nil {
+			return fmt.Errorf("failed to apply fixes: %w", err)
 		}
 	}
 

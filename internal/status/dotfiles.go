@@ -58,7 +58,7 @@ func CheckDotfiles(cfg *config.Config, opts Options) ([]Issue, error) {
 				Type:        "dotfiles",
 				File:        dstPath,
 				Description: "file not deployed to home directory",
-				Suggestion:  "Run 'goodbye import dotfiles --apply' to deploy",
+				Suggestion:  "Run 'goodbye import dotfiles' to deploy",
 			})
 			continue
 		}
@@ -78,7 +78,7 @@ func CheckDotfiles(cfg *config.Config, opts Options) ([]Issue, error) {
 					Type:        "dotfiles",
 					File:        dstPath,
 					Description: "failed to read symlink",
-					Suggestion:  "Run 'goodbye import dotfiles --apply' to recreate",
+					Suggestion:  "Run 'goodbye import dotfiles' to recreate",
 				})
 				continue
 			}
@@ -90,7 +90,7 @@ func CheckDotfiles(cfg *config.Config, opts Options) ([]Issue, error) {
 					File:        dstPath,
 					Description: fmt.Sprintf("broken symlink (target missing: %s)", target),
 					Current:     target,
-					Suggestion:  "Run 'goodbye import dotfiles --apply' to recreate",
+					Suggestion:  "Run 'goodbye import dotfiles' to recreate",
 				})
 				continue
 			}
@@ -104,7 +104,7 @@ func CheckDotfiles(cfg *config.Config, opts Options) ([]Issue, error) {
 					File:        dstPath,
 					Description: fmt.Sprintf("symlink points to wrong target"),
 					Current:     target,
-					Suggestion:  fmt.Sprintf("Expected: %s. Run 'goodbye import dotfiles --apply' to fix", srcPath),
+					Suggestion:  fmt.Sprintf("Expected: %s. Run 'goodbye import dotfiles' to fix", srcPath),
 				})
 			}
 		} else {
@@ -114,7 +114,7 @@ func CheckDotfiles(cfg *config.Config, opts Options) ([]Issue, error) {
 					Type:        "dotfiles",
 					File:        dstPath,
 					Description: "regular file instead of expected symlink",
-					Suggestion:  "Run 'goodbye import dotfiles --apply' to convert to symlink",
+					Suggestion:  "Run 'goodbye import dotfiles' to convert to symlink",
 				})
 			}
 		}
@@ -165,7 +165,7 @@ func checkGitStatus(repoPath string, opts Options) []Issue {
 				Type:        "dotfiles",
 				File:        repoPath,
 				Description: "local repository is behind remote",
-				Suggestion:  "Pull latest changes with 'goodbye import dotfiles --url <repo> --apply'",
+				Suggestion:  "Pull latest changes with 'goodbye import dotfiles --url <repo>'",
 			})
 		}
 	}
@@ -178,7 +178,7 @@ func applyDotfilesFix(cfg *config.Config, issue Issue) error {
 	switch {
 	case strings.Contains(issue.Description, "not found"):
 		// Need to clone repository - user should run import with --url
-		return fmt.Errorf("repository not found. Run 'goodbye import dotfiles --url <repo-url> --apply'")
+		return fmt.Errorf("repository not found. Run 'goodbye import dotfiles --url <repo-url>'")
 
 	case strings.Contains(issue.Description, "not deployed"),
 		strings.Contains(issue.Description, "broken symlink"),
