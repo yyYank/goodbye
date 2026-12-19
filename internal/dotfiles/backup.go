@@ -124,10 +124,7 @@ func Backup(cfg *config.Config, opts BackupOptions) error {
 		}
 	}
 
-	if opts.DryRun {
-		fmt.Println()
-		fmt.Println("Run with --apply to actually recover the files.")
-	} else {
+	if !opts.DryRun {
 		fmt.Println()
 		if hasErrors {
 			fmt.Println("Recovery completed with errors.")

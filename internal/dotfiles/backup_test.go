@@ -87,7 +87,7 @@ func TestSelectBackup_NotFound(t *testing.T) {
 func TestRecoverFile(t *testing.T) {
 	homeDir := t.TempDir()
 
-	// Create a symlink as the current file (simulating after import --apply)
+	// Create a symlink as the current file (simulating after import)
 	dst := filepath.Join(homeDir, ".zshrc")
 	os.Symlink("/some/repo/.zshrc", dst)
 

@@ -2,41 +2,56 @@ package cmd
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/yyYank/goodbye/internal/transfer"
 )
 
-func Test移行コマンドのフラグと既定のドライラン(t *testing.T) {
+func Test移行コマンドはdry_run後に確認し_fで確認を飛ばす(t *testing.T) {
 	for _, direction := range []string{"import", "export"} {
 		t.Run(direction, func(t *testing.T) {
-			var got transfer.Options
-			failure := errors.New("action failure")
-			cmd := newToolTransferCommand("test", direction, func(opts transfer.Options) error { got = opts; return failure })
+			var calls []transfer.Options
+			cmd := newToolTransferCommand("test", direction, func(opts transfer.Options) error { calls = append(calls, opts); return nil })
 			var out bytes.Buffer
 			cmd.SetOut(&out)
-			if err := cmd.RunE(cmd, nil); !errors.Is(err, failure) {
+
+			// 確認で y を入力すると dry-run → 本実行 の順に呼ばれる
+			cmd.SetIn(strings.NewReader("y\n"))
+			if err := cmd.RunE(cmd, nil); err != nil {
 				t.Fatal(err)
 			}
-			if !got.DryRun || got.Dir != "." || got.Out != &out {
-				t.Fatalf("%+v", got)
+			if len(calls) != 2 || !calls[0].DryRun || calls[1].DryRun || calls[0].Dir != "." || calls[0].Out != &out {
+				t.Fatalf("%+v", calls)
 			}
-			args := []string{"--dir", "/tmp/tools", "--apply", "-v"}
+
+			// 確認を拒否（EOF）すると dry-run だけで終わる
+			calls = nil
+			cmd.SetIn(strings.NewReader(""))
+			if err := cmd.RunE(cmd, nil); err != nil {
+				t.Fatal(err)
+			}
+			if len(calls) != 1 || !calls[0].DryRun {
+				t.Fatalf("%+v", calls)
+			}
+
+			// -f 指定時は確認せず本実行だけを行う
+			calls = nil
+			args := []string{"--dir", "/tmp/tools", "-f", "-v"}
 			if direction == "import" {
 				args = append(args, "--continue")
 			}
 			if err := cmd.ParseFlags(args); err != nil {
 				t.Fatal(err)
 			}
-			if err := cmd.RunE(cmd, nil); !errors.Is(err, failure) {
+			if err := cmd.RunE(cmd, nil); err != nil {
 				t.Fatal(err)
 			}
-			if got.DryRun || !got.Verbose || got.Dir != "/tmp/tools" || got.Continue != (direction == "import") {
-				t.Fatalf("%+v", got)
+			if len(calls) != 1 || calls[0].DryRun || !calls[0].Verbose || calls[0].Dir != "/tmp/tools" || calls[0].Continue != (direction == "import") {
+				t.Fatalf("%+v", calls)
 			}
 			if cmd.Args(cmd, []string{"unexpected"}) == nil {
 				t.Fatal("accepted extra argument")
@@ -72,7 +87,8 @@ func Test全ツールのCLIから正しいインストール引数を渡す(t *t
 			}
 			var out bytes.Buffer
 			cmd.SetOut(&out)
-			if err := cmd.ParseFlags([]string{"--dir", dir, "--apply=false"}); err != nil {
+			cmd.SetIn(strings.NewReader("n\n"))
+			if err := cmd.ParseFlags([]string{"--dir", dir}); err != nil {
 				t.Fatal(err)
 			}
 			if err := cmd.RunE(cmd, nil); err != nil {
@@ -81,7 +97,7 @@ func Test全ツールのCLIから正しいインストール引数を渡す(t *t
 			if _, err := os.Stat(log); !os.IsNotExist(err) {
 				t.Fatal("dry-run executed installer")
 			}
-			if err := cmd.ParseFlags([]string{"--apply"}); err != nil {
+			if err := cmd.ParseFlags([]string{"--force"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := cmd.RunE(cmd, nil); err != nil {

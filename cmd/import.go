@@ -25,20 +25,20 @@ var importBrewCmd = &cobra.Command{
 
 Reads the files created by 'goodbye export brew' and installs
 the packages on the current system.`,
-	Example: `  # Dry-run (default) - preview what will be imported
+	Example: `  # Preview what will be imported, confirm [y/N], then run
   goodbye import brew --dir ~/goodbye-export
 
-  # Actually import
-  goodbye import brew --dir ~/goodbye-export --apply
+  # Import without confirmation
+  goodbye import brew --dir ~/goodbye-export -f
 
   # Import only formulas
-  goodbye import brew --dir ~/goodbye-export --only formula --apply
+  goodbye import brew --dir ~/goodbye-export --only formula
 
   # Import without taps
-  goodbye import brew --dir ~/goodbye-export --skip-taps --apply
+  goodbye import brew --dir ~/goodbye-export --skip-taps
 
   # Continue on errors
-  goodbye import brew --dir ~/goodbye-export --apply --continue`,
+  goodbye import brew --dir ~/goodbye-export --continue`,
 	RunE: runImportBrew,
 }
 
@@ -49,20 +49,20 @@ var importMiseCmd = &cobra.Command{
 
 Reads .mise.toml or .tool-versions files and installs
 the tools on the current system.`,
-	Example: `  # Dry-run (default) - preview what will be imported
+	Example: `  # Preview what will be imported, confirm [y/N], then run
   goodbye import mise --dir ~/goodbye-export
 
-  # Actually import
-  goodbye import mise --dir ~/goodbye-export --apply
+  # Import without confirmation
+  goodbye import mise --dir ~/goodbye-export -f
 
   # Import from specific file
-  goodbye import mise --dir ~/goodbye-export --file .tool-versions --apply
+  goodbye import mise --dir ~/goodbye-export --file .tool-versions
 
   # Import and set as global
-  goodbye import mise --dir ~/goodbye-export --apply --global
+  goodbye import mise --dir ~/goodbye-export --global
 
   # Continue on errors
-  goodbye import mise --dir ~/goodbye-export --apply --continue`,
+  goodbye import mise --dir ~/goodbye-export --continue`,
 	RunE: runImportMise,
 }
 
@@ -73,14 +73,14 @@ var importNpmCmd = &cobra.Command{
 
 Reads npm-global.txt created by 'goodbye export npm' and installs
 the packages on the current system.`,
-	Example: `  # Dry-run (default) - preview what will be imported
+	Example: `  # Preview what will be imported, confirm [y/N], then run
   goodbye import npm --dir ~/npm-export
 
-  # Actually import
-  goodbye import npm --dir ~/npm-export --apply
+  # Import without confirmation
+  goodbye import npm --dir ~/npm-export -f
 
   # Continue on errors
-  goodbye import npm --dir ~/npm-export --apply --continue`,
+  goodbye import npm --dir ~/npm-export --continue`,
 	RunE: runImportNpm,
 }
 
@@ -96,26 +96,26 @@ When --url is specified, the repository will be cloned or updated first
 (equivalent to the old 'goodbye sync' command).
 
 Files to import are configured in ~/.goodbye.toml under [dotfiles].`,
-	Example: `  # Dry-run (default) - preview what will be imported
+	Example: `  # Preview what will be imported, confirm [y/N], then run
   goodbye import dotfiles
 
-  # Actually import
-  goodbye import dotfiles --apply
+  # Import without confirmation
+  goodbye import dotfiles -f
 
   # Clone/sync repository and import (replaces 'goodbye sync')
-  goodbye import dotfiles --url https://github.com/username/dotfiles --apply
+  goodbye import dotfiles --url https://github.com/username/dotfiles
 
   # Specify custom local path for repository
-  goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles --apply
+  goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles
 
   # Use copy instead of symlink
-  goodbye import dotfiles --apply --copy
+  goodbye import dotfiles --copy
 
   # Import without backup
-  goodbye import dotfiles --apply --no-backup
+  goodbye import dotfiles --no-backup
 
   # Continue on errors
-  goodbye import dotfiles --apply --continue`,
+  goodbye import dotfiles --continue`,
 	RunE: runImportDotfiles,
 }
 
@@ -124,29 +124,29 @@ var importDotfilesBackupCmd = &cobra.Command{
 	Short: "Recover dotfiles from backups",
 	Long: `Recover dotfiles from backup files created during import.
 
-When 'goodbye import dotfiles --apply' is run with backup enabled,
+When 'goodbye import dotfiles' is run with backup enabled,
 existing files are saved as <filename>.backup.<timestamp>.
 This command recovers those backups to their original locations.`,
-	Example: `  # Dry-run (default) - preview what will be recovered
+	Example: `  # Preview what will be recovered, confirm [y/N], then run
   goodbye import dotfiles-backup
 
-  # Actually recover
-  goodbye import dotfiles-backup --apply
+  # Recover without confirmation
+  goodbye import dotfiles-backup -f
 
   # Recover from a specific timestamp
-  goodbye import dotfiles-backup --apply --timestamp 20260215071045
+  goodbye import dotfiles-backup --timestamp 20260215071045
 
   # Recover latest backups (default)
-  goodbye import dotfiles-backup --apply --timestamp latest
+  goodbye import dotfiles-backup --timestamp latest
 
   # Continue on errors
-  goodbye import dotfiles-backup --apply --continue`,
+  goodbye import dotfiles-backup --continue`,
 	RunE: runImportDotfilesBackup,
 }
 
 var (
 	importDir            string
-	importApply          bool
+	importForce          bool
 	importVerbose        bool
 	importOnly           string
 	importSkipTaps       bool
@@ -163,7 +163,7 @@ var (
 func newImportAgentHistoryCmd(agent agenthistory.Agent) *cobra.Command {
 	var (
 		dir      string
-		apply    bool
+		force    bool
 		target   string
 		rewrites []string
 	)
@@ -177,11 +177,11 @@ only lines that are not already present.`, agent.Name, agent.HistoryFile),
 		Example: fmt.Sprintf(`  # Dry-run (default)
   goodbye import %[1]s --dir ~/goodbye-export
 
-  # Actually import
-  goodbye import %[1]s --dir ~/goodbye-export --apply
+  # Import without confirmation
+  goodbye import %[1]s --dir ~/goodbye-export -f
 
   # Import from another machine whose home directory differs
-  goodbye import %[1]s --dir ~/goodbye-export --rewrite /Users/old=/Users/new --apply`, agent.Name),
+  goodbye import %[1]s --dir ~/goodbye-export --rewrite /Users/old=/Users/new`, agent.Name),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var rs []agenthistory.Rewrite
 			for _, s := range rewrites {
@@ -191,17 +191,19 @@ only lines that are not already present.`, agent.Name, agent.HistoryFile),
 				}
 				rs = append(rs, r)
 			}
-			return agenthistory.Import(agent, agenthistory.ImportOptions{
-				Dir:      dir,
-				Target:   target,
-				Rewrites: rs,
-				DryRun:   !apply,
-				Out:      cmd.OutOrStdout(),
+			return previewAndRun(cmd, force, func(dryRun bool) error {
+				return agenthistory.Import(agent, agenthistory.ImportOptions{
+					Dir:      dir,
+					Target:   target,
+					Rewrites: rs,
+					DryRun:   dryRun,
+					Out:      cmd.OutOrStdout(),
+				})
 			})
 		},
 	}
 	c.Flags().StringVar(&dir, "dir", ".", "Directory containing exported files")
-	c.Flags().BoolVar(&apply, "apply", false, "Actually perform the import (default is dry-run)")
+	addForceFlag(c, &force)
 	c.Flags().StringVar(&target, "target", "", fmt.Sprintf("Target directory (default ~/%s)", agent.DefaultSource))
 	c.Flags().StringArrayVar(&rewrites, "rewrite", nil, "Rewrite paths in contents and project directory names: <old>=<new> (repeatable)")
 	return c
@@ -218,25 +220,25 @@ func init() {
 	importCmd.AddCommand(newImportAgentHistoryCmd(agenthistory.Codex))
 
 	importBrewCmd.Flags().StringVar(&importDir, "dir", ".", "Directory containing exported files")
-	importBrewCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the import (default is dry-run)")
+	addForceFlag(importBrewCmd, &importForce)
 	importBrewCmd.Flags().BoolVarP(&importVerbose, "verbose", "v", false, "Verbose output")
 	importBrewCmd.Flags().StringVar(&importOnly, "only", "", "Import only specific type (formula, cask, or tap)")
 	importBrewCmd.Flags().BoolVar(&importSkipTaps, "skip-taps", false, "Skip importing taps")
 	importBrewCmd.Flags().BoolVar(&importContinue, "continue", false, "Continue on errors")
 
 	importNpmCmd.Flags().StringVar(&importDir, "dir", ".", "Directory containing exported files")
-	importNpmCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the import (default is dry-run)")
+	addForceFlag(importNpmCmd, &importForce)
 	importNpmCmd.Flags().BoolVarP(&importVerbose, "verbose", "v", false, "Verbose output")
 	importNpmCmd.Flags().BoolVar(&importContinue, "continue", false, "Continue on errors")
 
 	importMiseCmd.Flags().StringVar(&importDir, "dir", ".", "Directory containing exported files")
-	importMiseCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the import (default is dry-run)")
+	addForceFlag(importMiseCmd, &importForce)
 	importMiseCmd.Flags().BoolVarP(&importVerbose, "verbose", "v", false, "Verbose output")
 	importMiseCmd.Flags().StringVar(&importMiseFile, "file", "", "Specific file to import (e.g., .mise.toml or .tool-versions)")
 	importMiseCmd.Flags().BoolVar(&importMiseGlobal, "global", false, "Set imported tools as global")
 	importMiseCmd.Flags().BoolVar(&importContinue, "continue", false, "Continue on errors")
 
-	importDotfilesCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the import (default is dry-run)")
+	addForceFlag(importDotfilesCmd, &importForce)
 	importDotfilesCmd.Flags().BoolVarP(&importVerbose, "verbose", "v", false, "Verbose output")
 	importDotfilesCmd.Flags().BoolVar(&importDotfilesCopy, "copy", false, "Copy files instead of creating symlinks")
 	importDotfilesCmd.Flags().BoolVar(&importDotfilesNoBack, "no-backup", false, "Do not backup existing files")
@@ -244,7 +246,7 @@ func init() {
 	importDotfilesCmd.Flags().StringVar(&importDotfilesURL, "url", "", "Repository URL to clone/sync (replaces 'goodbye sync')")
 	importDotfilesCmd.Flags().StringVar(&importDotfilesPath, "path", "", "Local path to clone/store dotfiles (default: ~/.dotfiles)")
 
-	importDotfilesBackupCmd.Flags().BoolVar(&importApply, "apply", false, "Actually perform the recovery (default is dry-run)")
+	addForceFlag(importDotfilesBackupCmd, &importForce)
 	importDotfilesBackupCmd.Flags().BoolVarP(&importVerbose, "verbose", "v", false, "Verbose output")
 	importDotfilesBackupCmd.Flags().StringVar(&importBackupTS, "timestamp", "latest", "Backup timestamp to recover (default: latest)")
 	importDotfilesBackupCmd.Flags().BoolVar(&importContinue, "continue", false, "Continue on errors")
@@ -258,14 +260,16 @@ func runImportBrew(cmd *cobra.Command, args []string) error {
 
 	opts := brew.ImportOptions{
 		Dir:      importDir,
-		DryRun:   !importApply,
 		Verbose:  importVerbose,
 		Only:     importOnly,
 		SkipTaps: importSkipTaps,
 		Continue: importContinue,
 	}
 
-	return brew.Import(cfg, opts)
+	return previewAndRun(cmd, importForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return brew.Import(cfg, opts)
+	})
 }
 
 func runImportNpm(cmd *cobra.Command, args []string) error {
@@ -280,25 +284,29 @@ func runImportNpm(cmd *cobra.Command, args []string) error {
 
 	opts := npm.ImportOptions{
 		Dir:      importDir,
-		DryRun:   !importApply,
 		Verbose:  importVerbose,
 		Continue: importContinue,
 	}
 
-	return npm.Import(npmCfg, opts)
+	return previewAndRun(cmd, importForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return npm.Import(npmCfg, opts)
+	})
 }
 
 func runImportMise(cmd *cobra.Command, args []string) error {
 	opts := mise.ImportOptions{
 		Dir:      importDir,
 		File:     importMiseFile,
-		DryRun:   !importApply,
 		Verbose:  importVerbose,
 		Continue: importContinue,
 		Global:   importMiseGlobal,
 	}
 
-	return mise.Import(opts)
+	return previewAndRun(cmd, importForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return mise.Import(opts)
+	})
 }
 
 func runImportDotfiles(cmd *cobra.Command, args []string) error {
@@ -317,21 +325,30 @@ func runImportDotfiles(cmd *cobra.Command, args []string) error {
 		syncOpts := dotfiles.SyncOptions{
 			Repository: importDotfilesURL,
 			LocalPath:  localPath,
-			DryRun:     !importApply,
 			Verbose:    importVerbose,
 		}
-
-		if err := dotfiles.Sync(cfg, syncOpts); err != nil {
-			return fmt.Errorf("failed to sync repository: %w", err)
+		run := func(dryRun bool) error {
+			syncOpts.DryRun = dryRun
+			if err := dotfiles.Sync(cfg, syncOpts); err != nil {
+				return fmt.Errorf("failed to sync repository: %w", err)
+			}
+			// The repository may not exist yet, so the import is previewed only after syncing.
+			if dryRun {
+				fmt.Println()
+				fmt.Println("Dotfiles will be imported after the repository is synced.")
+				return nil
+			}
+			return importDotfiles(cfg, false)
 		}
-
-		// If dry-run, don't proceed to import
-		if !importApply {
-			fmt.Println()
-			fmt.Println("Run with --apply to sync the repository and import dotfiles.")
-			return nil
-		}
+		return previewAndRun(cmd, importForce, run)
 	}
+
+	return previewAndRun(cmd, importForce, func(dryRun bool) error {
+		return importDotfiles(cfg, dryRun)
+	})
+}
+
+func importDotfiles(cfg *config.Config, dryRun bool) error {
 
 	// Determine symlink setting: config default, unless --copy flag is set
 	useSymlink := cfg.Dotfiles.Symlink
@@ -346,7 +363,7 @@ func runImportDotfiles(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := dotfiles.ImportOptions{
-		DryRun:   !importApply,
+		DryRun:   dryRun,
 		Verbose:  importVerbose,
 		Symlink:  useSymlink,
 		Backup:   useBackup,
@@ -364,11 +381,13 @@ func runImportDotfilesBackup(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := dotfiles.BackupOptions{
-		DryRun:    !importApply,
 		Verbose:   importVerbose,
 		Timestamp: importBackupTS,
 		Continue:  importContinue,
 	}
 
-	return dotfiles.Backup(cfg, opts)
+	return previewAndRun(cmd, importForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return dotfiles.Backup(cfg, opts)
+	})
 }

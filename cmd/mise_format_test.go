@@ -64,7 +64,7 @@ func TestCLIでnpmとpnpmの出力を集約し競合を拒否する(t *testing.T
 		}
 		oldOut := cmd.OutOrStdout()
 		defer cmd.SetOut(oldOut)
-		for _, key := range []string{"dir", "apply", "format"} {
+		for _, key := range []string{"dir", "force", "format"} {
 			flag := cmd.Flags().Lookup(key)
 			if flag == nil {
 				t.Fatalf("%s missing %s", name, key)
@@ -74,7 +74,7 @@ func TestCLIでnpmとpnpmの出力を集約し競合を拒否する(t *testing.T
 		}
 		var out bytes.Buffer
 		cmd.SetOut(&out)
-		if err := cmd.ParseFlags([]string{"--dir", exportDir, "--format", "mise", "--apply"}); err != nil {
+		if err := cmd.ParseFlags([]string{"--dir", exportDir, "--format", "mise", "--force"}); err != nil {
 			return err
 		}
 		return cmd.RunE(cmd, nil)

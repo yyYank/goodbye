@@ -208,10 +208,7 @@ func Import(cfg *config.Config, opts ImportOptions) error {
 		}
 	}
 
-	if opts.DryRun {
-		fmt.Println()
-		fmt.Println("Run with --apply to actually import the files.")
-	} else {
+	if !opts.DryRun {
 		fmt.Println()
 		if hasErrors {
 			fmt.Println("Import completed with errors.")

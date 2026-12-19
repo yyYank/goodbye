@@ -29,14 +29,11 @@ By default, exports:
   - tap: brew tap
 
 These commands can be customized in ~/.goodbye.toml`,
-	Example: `  # Dry-run (default) - preview what will be exported
-  goodbye export brew
-
-  # Export to specific directory
+	Example: `  # Preview, confirm [y/N], then export
   goodbye export brew --dir ~/goodbye-export
 
-  # Actually export
-  goodbye export brew --dir ~/goodbye-export --apply`,
+  # Export without confirmation
+  goodbye export brew --dir ~/goodbye-export -f`,
 	RunE: runExportBrew,
 }
 
@@ -44,14 +41,11 @@ var exportNpmCmd = &cobra.Command{
 	Use:   "npm",
 	Short: "Export npm global packages",
 	Long:  `Export globally installed npm packages to a file.`,
-	Example: `  # Dry-run (default) - preview what will be exported
-  goodbye export npm
-
-  # Export to specific directory
+	Example: `  # Preview, confirm [y/N], then export
   goodbye export npm --dir ~/npm-export
 
-  # Actually export
-  goodbye export npm --dir ~/npm-export --apply`,
+  # Export without confirmation
+  goodbye export npm --dir ~/npm-export -f`,
 	RunE: runExportNpm,
 }
 
@@ -63,17 +57,14 @@ var exportMiseCmd = &cobra.Command{
 Exports all installed mise tools to either:
   - .mise.toml (default)
   - .tool-versions`,
-	Example: `  # Dry-run (default) - preview what will be exported
-  goodbye export mise
-
-  # Export to specific directory
+	Example: `  # Preview, confirm [y/N], then export
   goodbye export mise --dir ~/goodbye-export
 
   # Export as .tool-versions format
-  goodbye export mise --format tool-versions --apply
+  goodbye export mise --format tool-versions
 
-  # Actually export
-  goodbye export mise --dir ~/goodbye-export --apply`,
+  # Export without confirmation
+  goodbye export mise --dir ~/goodbye-export -f`,
 	RunE: runExportMise,
 }
 
@@ -82,29 +73,31 @@ func newExportAgentHistoryCmd(agent agenthistory.Agent) *cobra.Command {
 	c := &cobra.Command{
 		Use:   agent.Name,
 		Short: fmt.Sprintf("Export %s history (history.jsonl and %s/**/*.jsonl)", agent.Name, agent.SessionDir),
-		Example: fmt.Sprintf(`  # Dry-run (default)
+		Example: fmt.Sprintf(`  # Preview, confirm [y/N], then export to ~/goodbye-export/%[1]s/
   goodbye export %[1]s --dir ~/goodbye-export
 
-  # Actually export to ~/goodbye-export/%[1]s/
-  goodbye export %[1]s --dir ~/goodbye-export --apply`, agent.Name),
+  # Export without confirmation
+  goodbye export %[1]s --dir ~/goodbye-export -f`, agent.Name),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return agenthistory.Export(agent, agenthistory.ExportOptions{
-				Source: source,
-				Dir:    exportDir,
-				DryRun: !exportApply,
-				Out:    cmd.OutOrStdout(),
+			return previewAndRun(cmd, exportForce, func(dryRun bool) error {
+				return agenthistory.Export(agent, agenthistory.ExportOptions{
+					Source: source,
+					Dir:    exportDir,
+					DryRun: dryRun,
+					Out:    cmd.OutOrStdout(),
+				})
 			})
 		},
 	}
 	c.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
-	c.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
+	addForceFlag(c, &exportForce)
 	c.Flags().StringVar(&source, "source", "", fmt.Sprintf("Source directory (default ~/%s)", agent.DefaultSource))
 	return c
 }
 
 var (
 	exportDir        string
-	exportApply      bool
+	exportForce      bool
 	exportVerbose    bool
 	exportMiseFormat string
 	exportNpmFormat  string
@@ -119,16 +112,16 @@ func init() {
 	exportCmd.AddCommand(newExportAgentHistoryCmd(agenthistory.Codex))
 
 	exportBrewCmd.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
-	exportBrewCmd.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
+	addForceFlag(exportBrewCmd, &exportForce)
 	exportBrewCmd.Flags().BoolVarP(&exportVerbose, "verbose", "v", false, "Verbose output")
 
 	exportNpmCmd.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
-	exportNpmCmd.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
+	addForceFlag(exportNpmCmd, &exportForce)
 	exportNpmCmd.Flags().BoolVarP(&exportVerbose, "verbose", "v", false, "Verbose output")
 	exportNpmCmd.Flags().StringVar(&exportNpmFormat, "format", "text", "Output format (text or mise; mise uses npm JSON output and merges into .mise.toml)")
 
 	exportMiseCmd.Flags().StringVar(&exportDir, "dir", ".", "Output directory for exported files")
-	exportMiseCmd.Flags().BoolVar(&exportApply, "apply", false, "Actually perform the export (default is dry-run)")
+	addForceFlag(exportMiseCmd, &exportForce)
 	exportMiseCmd.Flags().BoolVarP(&exportVerbose, "verbose", "v", false, "Verbose output")
 	exportMiseCmd.Flags().StringVar(&exportMiseFormat, "format", "toml", "Output format (toml or tool-versions)")
 }
@@ -142,11 +135,13 @@ func runExportBrew(cmd *cobra.Command, args []string) error {
 
 	opts := brew.ExportOptions{
 		Dir:     exportDir,
-		DryRun:  !exportApply,
 		Verbose: exportVerbose,
 	}
 
-	return brew.Export(cfg, opts)
+	return previewAndRun(cmd, exportForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return brew.Export(cfg, opts)
+	})
 }
 
 func runExportNpm(cmd *cobra.Command, args []string) error {
@@ -162,22 +157,26 @@ func runExportNpm(cmd *cobra.Command, args []string) error {
 
 	opts := npm.ExportOptions{
 		Dir:     exportDir,
-		DryRun:  !exportApply,
 		Verbose: exportVerbose,
 		Format:  exportNpmFormat,
 		Out:     cmd.OutOrStdout(),
 	}
 
-	return npm.Export(npmCfg, opts)
+	return previewAndRun(cmd, exportForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return npm.Export(npmCfg, opts)
+	})
 }
 
 func runExportMise(cmd *cobra.Command, args []string) error {
 	opts := mise.ExportOptions{
 		Dir:     exportDir,
-		DryRun:  !exportApply,
 		Verbose: exportVerbose,
 		Format:  exportMiseFormat,
 	}
 
-	return mise.Export(opts)
+	return previewAndRun(cmd, exportForce, func(dryRun bool) error {
+		opts.DryRun = dryRun
+		return mise.Export(opts)
+	})
 }
