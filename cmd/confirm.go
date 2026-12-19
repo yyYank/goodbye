@@ -10,6 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// errNothingToDo is returned by a run function when there is nothing to change,
+// so previewAndRun ends successfully without asking.
+var errNothingToDo = errors.New("nothing to do")
+
 // confirm asks a [y/N] question. Only y/yes approves; anything else,
 // including EOF when stdin is not a terminal, cancels.
 func confirm(r *bufio.Reader, out io.Writer, prompt string) (bool, error) {
@@ -32,9 +36,15 @@ func confirm(r *bufio.Reader, out io.Writer, prompt string) (bool, error) {
 // With force it skips both the dry-run and the confirmation.
 func previewAndRun(cmd *cobra.Command, force bool, run func(dryRun bool) error) error {
 	if force {
-		return run(false)
+		if err := run(false); !errors.Is(err, errNothingToDo) {
+			return err
+		}
+		return nil
 	}
 	if err := run(true); err != nil {
+		if errors.Is(err, errNothingToDo) {
+			return nil
+		}
 		return err
 	}
 	out := cmd.OutOrStdout()

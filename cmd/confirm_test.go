@@ -96,3 +96,24 @@ func TestPreviewAndRun_PreviewError(t *testing.T) {
 		t.Errorf("should stop after preview: calls = %v, output = %q", calls, out.String())
 	}
 }
+
+// dry-run が「やることなし」を返したら確認を出さず、本実行もせずに正常終了すること
+func TestPreviewAndRun_NothingToDo(t *testing.T) {
+	c, out := newConfirmTestCmd("y\n")
+	var calls []bool
+	err := previewAndRun(c, false, func(dryRun bool) error { calls = append(calls, dryRun); return errNothingToDo })
+	if err != nil {
+		t.Fatalf("previewAndRun() error = %v", err)
+	}
+	if len(calls) != 1 || strings.Contains(out.String(), "[y/N]") {
+		t.Errorf("should not prompt: calls = %v, output = %q", calls, out.String())
+	}
+}
+
+// -f 指定時に「やることなし」が返ってもエラーにしないこと
+func TestPreviewAndRun_ForceNothingToDo(t *testing.T) {
+	c, _ := newConfirmTestCmd("")
+	if err := previewAndRun(c, true, func(bool) error { return errNothingToDo }); err != nil {
+		t.Fatalf("previewAndRun() error = %v", err)
+	}
+}

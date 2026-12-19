@@ -3,6 +3,7 @@ package mise
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -32,6 +33,9 @@ type MigrationCandidate struct {
 	MiseName      string
 }
 
+// ErrNoCandidates is returned by Migrate when no Homebrew formula can move to mise.
+var ErrNoCandidates = errors.New("no migration candidates")
+
 // Migrate performs the brew to mise migration
 func Migrate(cfg *config.Config, opts MigrateOptions) error {
 	// Step 1: Get Homebrew formula list
@@ -54,7 +58,7 @@ func Migrate(cfg *config.Config, opts MigrateOptions) error {
 	candidates := findCandidates(formulas, registry, cfg)
 	if len(candidates) == 0 {
 		fmt.Println("\nNo migration candidates found.")
-		return nil
+		return ErrNoCandidates
 	}
 
 	fmt.Printf("\nFound %d migration candidates:\n", len(candidates))

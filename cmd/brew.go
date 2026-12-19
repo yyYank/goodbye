@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -53,6 +54,10 @@ func runBrew(cmd *cobra.Command, args []string) error {
 
 	return previewAndRun(cmd, brewForce, func(dryRun bool) error {
 		opts.DryRun = dryRun
-		return mise.Migrate(cfg, opts)
+		err := mise.Migrate(cfg, opts)
+		if errors.Is(err, mise.ErrNoCandidates) {
+			return errNothingToDo
+		}
+		return err
 	})
 }
