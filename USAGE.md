@@ -1,25 +1,19 @@
 
 ## 旧PCのbrewから新PCのbrewへの移行
-Homebrew 環境をファイルとして書き出し、新PCで再構築します。`goodbye` はデフォルトで dry-run なので、まずは確認だけ行ってから `--apply` を付けて実行します。
+Homebrew 環境をファイルとして書き出し、新PCで再構築します。`goodbye` は dry-run の内容を表示してから `[y/N]` で確認し、`y` のときだけ実行します（`-f` で確認を飛ばせます）。
 
 手順:
 1. 旧PCで Homebrew の内容をエクスポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye export brew --dir ~/goodbye-export
-
-   # 実行
-   goodbye export brew --dir ~/goodbye-export --apply
    ```
    出力物: `formula.txt` / `cask.txt` / `tap.txt`
 2. 出力ディレクトリを新PCへコピーする。
 3. 新PCで Homebrew をインポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye import brew --dir ~/goodbye-export
-
-   # 実行
-   goodbye import brew --dir ~/goodbye-export --apply
    ```
 4. 必要に応じてオプションを使い分ける。
    - `--only formula|cask|tap` で対象を限定
@@ -35,26 +29,20 @@ mise で管理しているツールをファイルに書き出し、新PCで復�
 手順:
 1. 旧PCで mise のインストール済みツールをエクスポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye export mise --dir ~/goodbye-export
 
-   # 実行（.mise.toml を作成）
-   goodbye export mise --dir ~/goodbye-export --apply
-
    # .tool-versions 形式で出力したい場合
-   goodbye export mise --dir ~/goodbye-export --format tool-versions --apply
+   goodbye export mise --dir ~/goodbye-export --format tool-versions
    ```
 2. 出力ディレクトリを新PCへコピーする。
 3. 新PCで mise をインポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye import mise --dir ~/goodbye-export
 
-   # 実行
-   goodbye import mise --dir ~/goodbye-export --apply
-
    # 特定ファイルから読み込む場合
-   goodbye import mise --dir ~/goodbye-export --file .tool-versions --apply
+   goodbye import mise --dir ~/goodbye-export --file .tool-versions
    ```
 4. 必要に応じてオプションを使い分ける。
    - `--global` で `mise use -g --pin` を実行し、インストールとグローバル登録を行う
@@ -68,15 +56,13 @@ Node.js / Go / Rust / Python 自体やパッケージマネージャーの移行
 ```bash
 # 旧PC: 一覧を確認し、保存
 goodbye export pnpm --dir ~/goodbye-export
-goodbye export pnpm --dir ~/goodbye-export --apply
-goodbye export go --dir ~/goodbye-export --apply
-goodbye export cargo --dir ~/goodbye-export --apply
-goodbye export uv --dir ~/goodbye-export --apply
+goodbye export go --dir ~/goodbye-export
+goodbye export cargo --dir ~/goodbye-export
+goodbye export uv --dir ~/goodbye-export
 
 # 新PC: 内容を確認してから復元（pnpm を go / cargo / uv に置換可能）
 goodbye import pnpm --dir ~/goodbye-export
-goodbye import pnpm --dir ~/goodbye-export --apply
-goodbye import pnpm --dir ~/goodbye-export --apply --continue --verbose
+goodbye import pnpm --dir ~/goodbye-export --continue --verbose
 ```
 
 | 対象 | 一覧の取得 | 復元コマンド |
@@ -87,7 +73,7 @@ goodbye import pnpm --dir ~/goodbye-export --apply --continue --verbose
 | uv | `uv tool list --show-version-specifiers --show-extras --show-with --color never --offline` | `uv tool install -- <name>==<version>` |
 
 出力はそれぞれ `pnpm-global.txt` / `go-tools.txt` / `cargo-tools.txt` / `uv-tools.txt`。
-一覧はソート・重複排除され、空一覧でも `--apply` なら空ファイルを保存します。
+一覧はソート・重複排除され、空一覧でも確認で `y` を入力すれば空ファイルを保存します。
 取得に失敗した場合は既存ファイルを書き換えずエラーになります。
 import はファイルがない場合・不正な形式の場合にエラーになり、インストールを開始しません。
 `--continue` はインストール失敗後の継続指定であり、不正なファイルを許容する指定ではありません。
@@ -110,15 +96,15 @@ npm / pnpm / Go / Cargo / uv の export に `--format mise` を指定すると�
 goodbye export npm --format mise --dir ~/goodbye-export
 
 # 同じディレクトリに順番に書き出す
-goodbye export npm --format mise --dir ~/goodbye-export --apply
-goodbye export pnpm --format mise --dir ~/goodbye-export --apply
-goodbye export go --format mise --dir ~/goodbye-export --apply
-goodbye export cargo --format mise --dir ~/goodbye-export --apply
-goodbye export uv --format mise --dir ~/goodbye-export --apply
+goodbye export npm --format mise --dir ~/goodbye-export
+goodbye export pnpm --format mise --dir ~/goodbye-export
+goodbye export go --format mise --dir ~/goodbye-export
+goodbye export cargo --format mise --dir ~/goodbye-export
+goodbye export uv --format mise --dir ~/goodbye-export
 
 # 移行先で mise のグローバル設定へ登録
 goodbye import mise --dir ~/goodbye-export --global
-goodbye import mise --dir ~/goodbye-export --global --apply --verbose
+goodbye import mise --dir ~/goodbye-export --global --verbose
 ```
 
 | 元の管理方法 | mise のキー例 |
@@ -141,21 +127,21 @@ goodbye import mise --dir ~/goodbye-export --global --apply --verbose
 
 以前の npm export は、一覧ルートを `lib` として含め、`@scope/name` を `name` に短縮していました。
 修正版はルートを除外し、スコープ付きの名前を保持します。
-古い `npm-global.txt` から失われたスコープは復元できないため、元の環境で修正版の `goodbye export npm --dir <保存先> --apply` を実行し直してください。
+古い `npm-global.txt` から失われたスコープは復元できないため、元の環境で修正版の `goodbye export npm --dir <保存先>` を実行し直してください。
 
 ## brewからmiseへの移行
 Homebrew で入れているもので、mise が管理できるツールを候補として抽出し、段階的に移行します。
-デフォルトは dry-run で、候補と実行内容だけ表示されます。
+まず候補と実行内容を dry-run で表示し、`[y/N]` で確認してから移行します。
 
 手順:
 1. 現在の Homebrew formula を取得し、mise registry と照合する。
-2. 移行候補一覧を確認する（dry-run）。
+2. 移行候補一覧を確認し、問題なければ `y` で実行する。
    ```bash
    goodbye brew --mise
    ```
-3. 問題なければ実行する。
+3. 確認なしで実行する場合は `-f` を付ける。
    ```bash
-   goodbye brew --mise --apply
+   goodbye brew --mise -f
    ```
 4. 実行時の流れ（ツールごと）:
    1) `mise install <tool>@latest`  
@@ -172,22 +158,16 @@ dotfiles リポジトリをクローンし、設定ファイルやディレク�
 手順:
 1. dotfiles リポジトリを同期してインポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye import dotfiles --url https://github.com/username/dotfiles
 
-   # 実行
-   goodbye import dotfiles --url https://github.com/username/dotfiles --apply
-
    # カスタムパスを指定
-   goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles --apply
+   goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles
    ```
 2. 既に同期済みなら直接インポートする。
    ```bash
-   # まずは確認（dry-run）
+   # dry-run を表示し、[y/N] で確認してから実行
    goodbye import dotfiles
-
-   # 実行
-   goodbye import dotfiles --apply
    ```
 3. 必要に応じてオプションを使い分ける。
    - `--copy` でシンボリックリンクの代わりにコピー
@@ -220,15 +200,15 @@ target = ".claude"       # ~/.claude に配置
 手順:
 1. 環境の状態を確認する。
    ```bash
-   # 確認のみ
+   # 問題があれば 1 件ずつ [y/N/q] で確認して修正
    goodbye status
 
    # 詳細表示
    goodbye status -v
    ```
-2. 問題があれば修正を適用する。
+2. 確認なしですべての修正を適用する場合は `-f` を付ける。
    ```bash
-   goodbye status --apply
+   goodbye status -f
    ```
 
 チェック内容:

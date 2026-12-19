@@ -8,7 +8,7 @@
 
 
 `goodbye` は、macOS を中心とした **開発環境のパッケージ管理を段階的に整理・移行するための CLI ツール**です。  
-「一気に置き換えない」「dry-run 前提」「依存の所在を明確にする」を基本思想としています。
+「一気に置き換えない」「実行前に dry-run で確認」「依存の所在を明確にする」を基本思想としています。
 
 ## 特徴
 
@@ -78,8 +78,8 @@ goodbye
     └── --asdf
 ```
 
-環境に変更を加えるコマンドは **デフォルトで dry-run** です。
-実際に変更を行う場合は `--apply` を明示的に指定します。
+変更を伴うコマンドは、まず **dry-run の内容を表示** し、`[y/N]` で確認してから実行します。
+`y` 以外の入力や、標準入力が端末でない場合（EOF）は中止します。確認を飛ばす場合は `-f`（`--force`）を指定します。
 
 ---
 
@@ -87,30 +87,28 @@ goodbye
 
 mise への移行後などに、元の管理元に残ったパッケージを削除します。
 削除元は必ず明示します。名前の直接指定、`--all`、`--file`、`--tui` のいずれかを選びます。
-通常は dry-run で、実際の削除には `--apply` が必要です。
+dry-run で対象を表示し、`[y/N]` で `y` を入力したときだけ削除します。`-f` で確認を飛ばせます。
 
 ```sh
 # 個別指定（複数指定も可能）
 goodbye uninstall npm prettier
-goodbye uninstall npm prettier --apply
-goodbye uninstall go github.com/yyYank/goodbye --apply
+goodbye uninstall go github.com/yyYank/goodbye
 
 # 指定した管理元のグローバルインストールを全件選択
 goodbye uninstall go --all
-goodbye uninstall npm --all --apply
+goodbye uninstall npm --all
 
 # export のテキストファイルから選択。バージョン付きなら一致を確認
-goodbye uninstall go --file ~/Downloads/go-export/go-tools.txt --apply
+goodbye uninstall go --file ~/Downloads/go-export/go-tools.txt
 
 # 矢印キー・Space で複数選択する対話画面
 goodbye uninstall npm --tui
-goodbye uninstall npm --tui --apply
 ```
 
 対話画面では上下矢印または `j/k` で移動し、Space で選択を切り替えます。
 `h` / 左矢印で選択解除、`l` / 右矢印で選択、`a` で全選択・全解除、Enter で確定します。
 `q` または Ctrl-C でキャンセルできます。長い一覧はカーソル移動に合わせてページが切り替わります。
-`--apply` 付きでも選択直後には削除せず、対象を表示して `delete` と入力したときに削除します。
+選択直後には削除せず、対象を表示して `[y/N]` で `y` を入力したときに削除します。
 macOS / Linux の端末と `stty` を利用し、新しいライブラリへの依存はありません。
 対話画面を閉じると端末の入力設定を復元します。パイプ入力では `--file` や個別指定を利用してください。
 
@@ -142,7 +140,7 @@ Cargo の相対 `install.root` は未対応のため、絶対パスの `CARGO_IN
 README などのインストールコマンドを引数または標準入力で渡します。
 引数はクオート不要で、複数語をそのまま渡せます。
 `convert` はコマンド文字列を出力するだけで、インストールや設定変更は実行しません。
-`--apply` は不要です。変換先はデフォルトで `mise` です。
+変換先はデフォルトで `mise` です。
 既存の `goodbye convert --to mise ...` という明示指定も引き続き使えます。
 
 ```sh
@@ -235,13 +233,12 @@ goodbye convert ruff==0.9.1
 ```bash
 # pnpm を go / cargo / uv に置き換えて利用できます
 goodbye export pnpm --dir ~/goodbye-export
-goodbye export pnpm --dir ~/goodbye-export --apply
 goodbye import pnpm --dir ~/goodbye-export
-goodbye import pnpm --dir ~/goodbye-export --apply --continue
+goodbye import pnpm --dir ~/goodbye-export --continue
 ```
 
-- export の dry-run は一覧を取得・表示しますが、ファイルは作りません。
-- import の dry-run はファイルを検証して予定コマンドを表示し、インストールしません。
+- export は一覧を取得・表示し、`y` で確認した後にファイルを作ります。
+- import はファイルを検証して予定コマンドを表示し、`y` で確認した後にインストールします。
 - import は空行・`#` コメント・重複を無視し、全行を検証してから実行します。
 - `--continue` は失敗後も続行しますが、1件でも失敗するとエラー終了します。
 - `--verbose` はインストール出力を表示します。失敗時の出力は指定なしでも表示します。
@@ -253,12 +250,11 @@ goodbye import pnpm --dir ~/goodbye-export --apply --continue
 npm / pnpm / Go / Cargo / uv は `--format mise` を指定すると、固定バージョン付きのツール設定を同じ `.mise.toml` に集約できます。省略時は従来のテキスト形式です。
 
 ```bash
-goodbye export npm --format mise --dir ~/goodbye-export --apply
-goodbye export go --format mise --dir ~/goodbye-export --apply
+goodbye export npm --format mise --dir ~/goodbye-export
+goodbye export go --format mise --dir ~/goodbye-export
 
 # 復元内容を確認してから、mise のグローバル設定へ登録
 goodbye import mise --dir ~/goodbye-export --global
-goodbye import mise --dir ~/goodbye-export --global --apply
 ```
 
 同じツール・バージョンは重複させず、異なるバージョンとの競合はファイルを変更せずエラーにします。既存設定の値は保持しますが、項目追加時に TOML を再整形するためコメントは保持しません。
@@ -274,12 +270,12 @@ goodbye import mise --dir ~/goodbye-export --global --apply
 | codex | `~/.codex/history.jsonl`, `~/.codex/sessions/**/*.jsonl` | `<dir>/codex/` |
 
 ```bash
-# dry-run（デフォルト）で件数を確認してから実行
-goodbye export claude --dir ~/goodbye-export --apply
-goodbye import claude --dir ~/goodbye-export --apply
+# dry-run で件数を表示し、[y/N] で確認してから実行
+goodbye export claude --dir ~/goodbye-export
+goodbye import claude --dir ~/goodbye-export
 
 # ホームディレクトリが違うマシンへ移す場合はパスを書き換える
-goodbye import claude --dir ~/goodbye-export --rewrite /Users/old=/Users/new --apply
+goodbye import claude --dir ~/goodbye-export --rewrite /Users/old=/Users/new
 ```
 
 - jsonl 以外のファイル（`memory/` の `.md` など）は対象外です
@@ -322,11 +318,8 @@ goodbye-export/
 ### 実行例
 
 ```bash
-# dry-run（デフォルト）
+# dry-run を表示し、[y/N] で確認してから実行
 goodbye import brew --dir ~/goodbye-export
-
-# 実行
-goodbye import brew --dir ~/goodbye-export --apply
 ```
 
 ### オプション
@@ -356,11 +349,8 @@ Homebrew で管理しているツールのうち、
 ### 実行例
 
 ```bash
-# 確認のみ
+# dry-run を表示し、[y/N] で確認してから実行
 goodbye brew --mise
-
-# 実行
-goodbye brew --mise --apply
 ```
 
 ---
@@ -379,7 +369,6 @@ Homebrew → asdf 移行を補助します。
 
 ```bash
 goodbye brew --asdf
-goodbye brew --asdf --apply
 ```
 
 ---
@@ -420,26 +409,23 @@ dotfiles リポジトリから、**設定ファイルやディレクトリをホ
 ### 実行例
 
 ```bash
-# dry-run（デフォルト）
+# dry-run を表示し、[y/N] で確認してから実行
 goodbye import dotfiles
 
-# 実行
-goodbye import dotfiles --apply
-
 # リポジトリをクローン/同期してからインポート
-goodbye import dotfiles --url https://github.com/username/dotfiles --apply
+goodbye import dotfiles --url https://github.com/username/dotfiles
 
 # カスタムパスを指定
-goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles --apply
+goodbye import dotfiles --url https://github.com/username/dotfiles --path ~/my-dotfiles
 
 # コピーモード（シンボリックリンクの代わり）
-goodbye import dotfiles --apply --copy
+goodbye import dotfiles --copy
 
 # バックアップなし
-goodbye import dotfiles --apply --no-backup
+goodbye import dotfiles --no-backup
 
 # エラーがあっても継続
-goodbye import dotfiles --apply --continue
+goodbye import dotfiles --continue
 ```
 
 ### 動作
@@ -527,7 +513,7 @@ target = ".claude"       # ホームディレクトリからの相対パス
 
 ## 設計思想
 
-* dry-run をデフォルトにする
+* 実行前に必ず dry-run を表示して確認する
 * 「全部を一気に置き換えない」
 * 依存の所在を常に見える化する
 * GUI アプリ（cask）は無理に移行しない
@@ -541,27 +527,26 @@ target = ".claude"       # ホームディレクトリからの相対パス
 
 ```bash
 # 旧 PC
-goodbye export brew --dir ~/goodbye-export --apply
+goodbye export brew --dir ~/goodbye-export
 
 # 新 PC
-goodbye import brew --dir ~/goodbye-export --apply
+goodbye import brew --dir ~/goodbye-export
 ```
 
 ### brew 依存を削減しmiseへ移行(tap以外)
 
 ```bash
 goodbye brew --mise
-goodbye brew --mise --apply
 ```
 
 ### dotfiles の同期・インポート
 
 ```bash
 # dotfiles リポジトリを同期してインポート
-goodbye import dotfiles --url https://github.com/username/dotfiles --apply
+goodbye import dotfiles --url https://github.com/username/dotfiles
 
 # 既に同期済みなら直接インポート
-goodbye import dotfiles --apply
+goodbye import dotfiles
 ```
 
 ---
